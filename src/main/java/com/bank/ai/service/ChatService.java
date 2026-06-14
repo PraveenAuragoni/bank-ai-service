@@ -2,7 +2,7 @@ package com.bank.ai.service;
 
 import com.bank.ai.model.ChatRequest;
 import com.bank.ai.model.ChatResponse;
-import groovy.util.logging.Slf4j;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;

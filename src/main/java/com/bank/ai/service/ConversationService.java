@@ -1,15 +1,14 @@
 package com.bank.ai.service;
-// service/ConversationService.java
 
 import com.bank.ai.model.ConversationSession;
 import com.bank.ai.model.ConversationSession.MessageRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Service;
 
@@ -26,7 +25,7 @@ public class ConversationService {
 
     private final Map<String, ConversationSession> sessions = new ConcurrentHashMap<>();
 
-    private final AnthropicChatModel chatModel;
+    private final ChatModel chatModel;
 
     private static final String SYSTEM_PROMPT = """
             You are a professional banking assistant for Singapore National Bank.
@@ -36,7 +35,7 @@ public class ConversationService {
             Always refer back to earlier context when relevant.
             """;
 
-    public ConversationService(AnthropicChatModel chatModel) {
+    public ConversationService(ChatModel chatModel) {
         this.chatModel = chatModel;
     }
 

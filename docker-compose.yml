@@ -1,29 +1,11 @@
-# Start containers in background
-#  docker compose up -d
-
-# Stop and remove containers + network (keeps named volumes/data)
-#  docker compose down
-
-# Stop and remove EVERYTHING including volumes (wipes your DB data)
-#  docker compose down -v
-
-# List containers managed by this compose file
-# docker compose ps
-
-# View logs (follow mode)
-#  docker compose logs -f
-
-# Restart
-#  docker compose restart
-
-# Rebuild and start (if you change config)
-#   docker compose up -d --force-recreate
-
+version: "3.9"
 
 services:
-  pgvector-db:
+
+  # PostgreSQL with pgvector
+  postgres:
     image: pgvector/pgvector:pg16
-    container_name: pgvector-db
+    container_name: bank-postgres
     environment:
       POSTGRES_USER: bankuser
       POSTGRES_PASSWORD: bankpass
@@ -31,13 +13,68 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pgvector-data:/var/lib/postgresql/data
-      - ./init-scripts:/docker-entrypoint-initdb.d
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U bankuser -d bankdb" ]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 5
 
+  # Java Spring AI + RAG microservice
+  bank-ai-java:
+    build:
+      context: .                      # ← current folder (bank-ai-service/)
+      dockerfile: Dockerfile
+    container_name: bank-ai-java
+    ports:
+      - "9002:9002"
+    env_file:
+      - .env                          # ← loads AWS keys from .env file
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/bankdb
+      - SPRING_DATASOURCE_USERNAME=bankuser
+      - SPRING_DATASOURCE_PASSWORD=bankpass
+      - AWS_REGION=ap-southeast-1
+      - AWS_DEFAULT_REGION=ap-southeast-1
+    volumes:
+      - ./bank_docs:/app/bank_docs
+      - java_logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:9002/actuator/health" ]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 3
+
+  # Python FastAPI + RAG service
+  bank-rag-python:
+    build:
+      context: ../bank-rag-app        # ← sibling folder one level up
+      dockerfile: Dockerfile
+    container_name: bank-rag-python
+    ports:
+      - "9001:9001"
+    env_file:
+      - .env                          # ← same .env file
+    environment:
+      - AWS_REGION=ap-southeast-1
+      - AWS_DEFAULT_REGION=ap-southeast-1
+    volumes:
+      - ../bank-rag-app/bank_docs:/app/bank_docs
+      - python_logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:9001/health" ]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
 volumes:
-  pgvector-data:
+  postgres_data:
+  java_logs:
+  python_logs:
